@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>عارض الأبراج والسكترات</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #22c55e;
+      --accent2: #38bdf8;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Tahoma, Arial, sans-serif;
+      background: #020617;
+      color: var(--text);
+    }
+    .wrap {
+      display: grid;
+      grid-template-columns: 430px 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      background: linear-gradient(180deg, #0b1220, #111827);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .map-area {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-width: 0;
+    }
+    #map {
+      width: 100%;
+      height: calc(100vh - 76px);
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+    h2 {
+      margin: 18px 0 8px;
+      font-size: 16px;
+      color: #cbd5e1;
+    }
+    .hint, .muted { color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .card {
+      background: rgba(31,41,55,.88);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,.22);
+    }
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .grid1 { display: grid; gap: 10px; }
+    label {
+      display: block;
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+    input[type="text"], input[type="file"], textarea, select {
+      width: 100%;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, .linkbtn {
+      border: 0;
+      background: var(--accent);
+      color: #06290f;
+      font-weight: 700;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button.secondary, .linkbtn.secondary {
+      background: #334155;
+      color: #e5e7eb;
+    }
+    button.warn { background: var(--warn); color: #2b1600; }
+    button.danger { background: var(--danger); color: white; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #08101d;
+      border-bottom: 1px solid var(--border);
+    }
+    .status {
+      font-size: 13px;
+      color: #a7f3d0;
+      background: rgba(34,197,94,.08);
+      border: 1px solid rgba(34,197,94,.2);
+      padding: 8px 10px;
+      border-radius: 999px;
+    }
+    .results {
+      display: grid;
+      gap: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .result-item {
+      padding: 10px;
+      border: 1px solid #374151;
+      border-radius: 12px;
+      background: #0b1220;
+      cursor: pointer;
+    }
+    .result-item:hover, .result-item.active {
+      border-color: #38bdf8;
+      background: #0a1628;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      margin-left: 6px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+    }
+    .badge.zain { background: rgba(59,130,246,.12); border-color: rgba(59,130,246,.45); }
+    .badge.asiacell { background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.45); }
+    .badge.tech { background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.45); }
+    .kv {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 6px 8px;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    .kv div:nth-child(odd) { color: var(--muted); }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      direction: ltr;
+      text-align: left;
+      unicode-bidi: bidi-override;
+    }
+    .small { font-size: 12px; }
+    .foot {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+      margin-top: 8px;
+    }
+    @media (max-width: 980px) {
+      .wrap { grid-template-columns: 1fr; }
+      .sidebar { border-left: 0; border-top: 1px solid var(--border); order: 2; }
+      .map-area { order: 1; }
+      #map { height: 58vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="sidebar">
+      <h1>عارض الأبراج والسكترات</h1>
+      <div class="hint card">
+        الصفحة تعمل محليًا داخل المتصفح. ارفع ملفات الأبراج، ثم الصق نص التحديث الآني أو ارفع ملف تحديث آسيا. بعد ذلك اضغط <strong>تحليل وعرض</strong>.
+      </div>
+
+      <div class="card">
+        <h2>إعداد الخريطة</h2>
+        <div class="grid1">
+          <div>
+            <label>مفتاح Esri API (اختياري)</label>
+            <input id="esriApiKey" type="text" placeholder="ضع المفتاح هنا للحصول على طبقة Esri بشكل أفضل" />
+          </div>
+          <div>
+            <label>عرض القطاع الافتراضي</label>
+            <select id="beamWidthSelect">
+              <option value="65" selected>65°</option>
+              <option value="60">60°</option>
+              <option value="90">90°</option>
+            </select>
+          </div>
+        </div>
+        <div class="foot">إذا لم تضع مفتاح Esri ستعمل الخريطة بطبقة OpenStreetMap كخيار بديل، مع بقاء رسم المواقع والسكترات.</div>
+      </div>
+
+      <div class="card">
+        <h2>ملفات الأبراج</h2>
+        <div class="grid1">
+          <div><label>أبراج زين (Excel)</label><input id="zainFile" type="file" accept=".xlsx,.xls" /></div>
+          <div class="grid2">
+            <div><label>آسيا 2G</label><input id="asia2gFile" type="file" accept=".xlsx,.xls" /></div>
+            <div><label>آسيا 3G</label><input id="asia3gFile" type="file" accept=".xlsx,.xls" /></div>
+          </div>
+          <div><label>آسيا 4G</label><input id="asia4gFile" type="file" accept=".xlsx,.xls" /></div>
+          <div><label>تحديث آسيا الآني (Excel) - اختياري</label><input id="asiaLiveFile" type="file" accept=".xlsx,.xls" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>النص الآني</h2>
+        <div class="grid1">
+          <div>
+            <label>نص تحديث آسيا</label>
+            <textarea id="asiaText">MSISDN: 9647779718739
+Online
+SiteID: BAG2089
+SectorID: L261st_AlGhadeer_BAG2089-2
+Last call time: 30/03/2026 23:31 PM
+City: Baghdad, District: Rusafa, Sub District: Palestine, AlGhadeer.</textarea>
+          </div>
+          <div>
+            <label>نص تحديث زين</label>
+            <textarea id="zainText">MSISDN
+9647866150889
+location
+اربيل - شورش - رويال مول
+LAC+CellID
+0524042909
+Cell ID
+42909
+Longitude
+44.020985
+Latitude
+36.202064
+Last action Date
+20-MAR-2026 20:12
+IMSI
+418208892049002
+Status
+OFFLINE
+
+MSISDN
+9647827199065
+location
+اربيل- منطقة اتكونز - قرب جامع اتكونز
+LAC+CellID
+41820108487441
+Cell ID
+108487441
+Longitude
+44.0222
+Latitude
+36.2523
+Last action Date
+14-FEB-2026 23:18
+IMSI
+418204466638756
+Status
+OFFLINE
+
+MSISDN
+9647871124669
+location
+اربيل- ناجية بحركة- قطعة 8333/1/1
+LAC+CellID
+0524139487
+Cell ID
+39487
+Longitude
+44.0176
+Latitude
+36.2705
+Last action Date
+29-OCT-2025 19:53
+IMSI
+
+Status
+OFFLINE</textarea>
+          </div>
+        </div>
+        <div class="btns" style="margin-top:10px;">
+          <button id="analyzeBtn">تحليل وعرض</button>
+          <button id="loadDemoBtn" class="secondary">تحميل الملفات الحالية تلقائيًا</button>
+          <button id="clearBtn" class="danger">مسح النتائج</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>النتائج</h2>
+        <div id="results" class="results"></div>
+      </div>
+
+      <div class="card">
+        <h2>رابط الموقع</h2>
+        <div id="siteLinkBox" class="small muted">اختر نتيجة أولًا لعرض الرابط.</div>
+      </div>
+    </aside>
+
+    <section class="map-area">
+      <div class="topbar">
+        <div>
+          <strong>الخريطة</strong>
+          <span class="muted small">يمكنك النقر على أي نتيجة للانتقال إلى الموقع ورسم السكتر.</span>
+        </div>
+        <div id="statusText" class="status">بانتظار التحليل</div>
+      </div>
+      <div id="map"></div>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
+  <script src="https://unpkg.com/esri-leaflet-vector@4.2.3/dist/esri-leaflet-vector.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script>
+    const state = {
+      zainTowers: [],
+      asiaTowers: [],
+      asiaLive: [],
+      results: [],
+      selectedResultIndex: -1,
+      map: null,
+      baseLayer: null,
+      graphics: null,
+      markerLayer: null,
+    };
+
+    function setStatus(msg, good = true) {
+      const el = document.getElementById('statusText');
+      el.textContent = msg;
+      el.style.color = good ? '#a7f3d0' : '#fecaca';
+      el.style.background = good ? 'rgba(34,197,94,.08)' : 'rgba(239,68,68,.08)';
+      el.style.borderColor = good ? 'rgba(34,197,94,.2)' : 'rgba(239,68,68,.2)';
+    }
+
+    function initMap() {
+      state.map = L.map('map', { preferCanvas: true }).setView([33.3152, 44.3661], 7);
+      state.graphics = L.layerGroup().addTo(state.map);
+      state.markerLayer = L.layerGroup().addTo(state.map);
+      applyBaseMap();
+    }
+
+    function applyBaseMap() {
+      const key = document.getElementById('esriApiKey').value.trim();
+      if (state.baseLayer) state.map.removeLayer(state.baseLayer);
+      try {
+        if (key && L.esri && L.esri.Vector && L.esri.Vector.vectorBasemapLayer) {
+          state.baseLayer = L.esri.Vector.vectorBasemapLayer('arcgis/navigation', { apikey: key });
+          state.baseLayer.addTo(state.map);
+          setStatus('تم تفعيل طبقة Esri');
+          return;
+        }
+      } catch (e) {
+        console.warn(e);
+      }
+      state.baseLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(state.map);
+      setStatus('تم استخدام طبقة بديلة لأن مفتاح Esri غير موجود');
+    }
+
+    document.getElementById('esriApiKey').addEventListener('change', applyBaseMap);
+
+    function escapeHtml(str='') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function normalizeNumber(v) {
+      if (v === null || v === undefined || v === '') return null;
+      const n = Number(String(v).replace(/,/g, '').trim());
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function normalizeId(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    }
+
+    function normalizeDigits(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/\D/g, '');
+    }
+
+    function stripLeadingZeros(v) {
+      return normalizeDigits(v).replace(/^0+/, '') || '0';
+    }
+
+    function readWorkbook(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const first = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(first, { defval: '' });
+            resolve(rows);
+          } catch (err) {
+            reject(err);
+          }
+        };
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    async function loadTowerFiles() {
+      const zainFile = document.getElementById('zainFile').files[0];
+      const asia2gFile = document.getElementById('asia2gFile').files[0];
+      const asia3gFile = document.getElementById('asia3gFile').files[0];
+      const asia4gFile = document.getElementById('asia4gFile').files[0];
+      const asiaLiveFile = document.getElementById('asiaLiveFile').files[0];
+
+      if (!zainFile || !asia2gFile || !asia3gFile || !asia4gFile) {
+        throw new Error('يرجى رفع ملفات الأبراج الأربعة الأساسية: زين + آسيا 2G + آسيا 3G + آسيا 4G');
+      }
+
+      const [zainRows, asia2gRows, asia3gRows, asia4gRows, asiaLiveRows] = await Promise.all([
+        readWorkbook(zainFile),
+        readWorkbook(asia2gFile),
+        readWorkbook(asia3gFile),
+        readWorkbook(asia4gFile),
+        asiaLiveFile ? readWorkbook(asiaLiveFile) : Promise.resolve([]),
+      ]);
+
+      state.zainTowers = normalizeZainRows(zainRows);
+      state.asiaTowers = [
+        ...normalizeAsia2GRows(asia2gRows),
+        ...normalizeAsia3GRows(asia3gRows),
+        ...normalizeAsia4GRows(asia4gRows),
+      ];
+      state.asiaLive = normalizeAsiaLiveRows(asiaLiveRows);
+    }
+
+    function normalizeZainRows(rows) {
+      return rows.map(r => ({
+        provider: 'Zain',
+        tech: String(r['Tech'] || '').trim(),
+        governorate: String(r['Governorate'] || '').trim(),
+        siteId: normalizeId(r['Site/eNBId']),
+        siteCode: normalizeId(r['site code']),
+        siteName: String(r['Site Name'] || '').trim(),
+        cellId: normalizeDigits(r['Cell ID']),
+        cellName: String(r['Cell Name'] || '').trim(),
+        lat: normalizeNumber(r['lat']),
+        lon: normalizeNumber(r['Long']),
+        bore: normalizeNumber(r['Bore']),
+        lacTac: stripLeadingZeros(r['LAC/TAC']),
+        lacCell: stripLeadingZeros(r['LAC_Cell ID/ECGI']),
+        address: String(r['Address'] || '').trim(),
+        raw: r,
+      })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon));
+    }
+
+    function normalizeAsia2GRows(rows) {
+      return rows.map(r => ({
+        provider: 'Asiacell',
+        tech: '2G',
+        siteId: normalizeId(r['SiteID']),
+        siteName: String(r['SiteName'] || '').trim(),
+        fullSiteName: String(r['SiteName'] || '').trim(),
+        cellId: normalizeDigits(r['CellID']),
+        cellName: String(r['cell name'] || '').trim(),
+        lat: normalizeNumber(r['Latitude']),
+        lon: normalizeNumber(r['Longitude']),
+        azimuth: normalizeNumber(r['Azimuth(Degree)']),
+        beamWidth: normalizeNumber(r['Ant_BeamWidth']) || 65,
+        lac: stripLeadingZeros(r['LAC']),
+        city: String(r['Geo-City'] || '').trim(),
+        raw: r,
+      })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon));
+    }
+
+    function normalizeAsia3GRows(rows) {
+      return rows.map(r => ({
+        provider: 'Asiacell',
+        tech: '3G',
+        siteId: (String(r['Full Site Name'] || '').match(/([A-Z]{3}\d{4})$/i) || [,''])[1].toUpperCase(),
+        siteName: String(r['Full Site Name'] || '').trim(),
+        fullSiteName: String(r['Full Site Name'] || '').trim(),
+        cellId: normalizeDigits(r['Cell ID']),
+        cellName: String(r['Cell_Name'] || '').trim(),
+        lat: normalizeNumber(r['Latitude']),
+        lon: normalizeNumber(r['Longitude']),
+        azimuth: normalizeNumber(r['Azimuth']),
+        beamWidth: 65,
+        lac: stripLeadingZeros(r['LAC']),
+        city: String(r['Geo-City'] || '').trim(),
+        raw: r,
+      })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon));
+    }
+
+    function normalizeAsia4GRows(rows) {
+      return rows.map(r => ({
+        provider: 'Asiacell',
+        tech: String(r['Technology'] || '4G').trim() || '4G',
+        siteId: (String(r['FullSiteName'] || '').match(/([A-Z]{3}\d{4})$/i) || [,''])[1].toUpperCase(),
+        siteName: String(r['FullSiteName'] || '').trim(),
+        fullSiteName: String(r['FullSiteName'] || '').trim(),
+        cellId: normalizeDigits(r['CellID']),
+        cellName: String(r['CellName'] || '').trim(),
+        lat: normalizeNumber(r['RFPlanLatitude']),
+        lon: normalizeNumber(r['RFPlanLongitude']),
+        azimuth: normalizeNumber(r['Azimuth']),
+        beamWidth: 65,
+        lac: stripLeadingZeros(r['LAC/TAC']),
+        city: String(r['GEOCity'] || '').trim(),
+        raw: r,
+      })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon));
+    }
+
+    function normalizeAsiaLiveRows(rows) {
+      return rows.map(r => ({
+        provider: 'Asiacell',
+        msisdn: normalizeDigits(r['MSISDN']),
+        city: String(r['CITY'] || '').trim(),
+        siteName: String(r['SITE_NAME'] || '').trim(),
+        lastTime: String(r['LAST_TIME'] || '').trim(),
+        imei: normalizeDigits(r['IMEI']),
+        imsi: normalizeDigits(r['IMSI']),
+        status: String(r['Phone_Status'] || r['STATUS'] || '').trim(),
+        lat: normalizeNumber(r['LAT']),
+        lon: normalizeNumber(r['LON']),
+        raw: r,
+      })).filter(x => x.msisdn || (Number.isFinite(x.lat) && Number.isFinite(x.lon)));
+    }
+
+    function parseAsiaText(text) {
+      const trimmed = String(text || '').trim();
+      if (!trimmed) return [];
+      const blocks = trimmed.split(/\n\s*\n+/).map(s => s.trim()).filter(Boolean);
+      return blocks.map(b => {
+        const siteId = (b.match(/SiteID\s*:\s*([^\n]+)/i) || [,''])[1].trim();
+        const sectorId = (b.match(/SectorID\s*:\s*([^\n]+)/i) || [,''])[1].trim();
+        const msisdn = (b.match(/MSISDN\s*:\s*([^\n]+)/i) || [,''])[1].trim();
+        const last = (b.match(/Last\s+call\s+time\s*:\s*([^\n]+)/i) || [,''])[1].trim();
+        const cityLine = (b.match(/City\s*:\s*([^\n]+)/i) || [,''])[1].trim();
+        const status = /\bOnline\b/i.test(b) ? 'Online' : (/\bOffline\b/i.test(b) ? 'Offline' : '');
+        return {
+          provider: 'Asiacell',
+          sourceType: 'text',
+          msisdn: normalizeDigits(msisdn),
+          siteId: normalizeId(siteId),
+          sectorId,
+          sectorIdNorm: normalizeId(sectorId),
+          sectorSuffix: (sectorId.match(/-(\d+)\s*$/) || [,''])[1],
+          lastTime: last,
+          status,
+          locationText: cityLine,
+          rawText: b,
+        };
+      });
+    }
+
+    function parseZainText(text) {
+      const t = String(text || '').replace(/\r/g, '').trim();
+      if (!t) return [];
+      const parts = t.split(/(?=\n?MSISDN\b)/i).map(p => p.trim()).filter(Boolean);
+      const items = [];
+      for (const block of parts) {
+        const lines = block.split('\n').map(x => x.trim()).filter(Boolean);
+        const pickAfter = (label) => {
+          const idx = lines.findIndex(l => l.toLowerCase() === label.toLowerCase());
+          return idx >= 0 && idx + 1 < lines.length ? lines[idx + 1] : '';
+        };
+        const msisdn = (block.match(/MSISDN\s*:?\s*\n?\s*(\d{7,})/i) || [,''])[1] || pickAfter('MSISDN');
+        const location = pickAfter('location');
+        const lacCell = pickAfter('LAC+CellID');
+        const cellId = pickAfter('Cell ID');
+        const lon = pickAfter('Longitude');
+        const lat = pickAfter('Latitude');
+        const lastTime = pickAfter('Last action Date');
+        const imsi = pickAfter('IMSI');
+        const status = pickAfter('Status');
+        if (!msisdn && !location && !cellId) continue;
+        items.push({
+          provider: 'Zain',
+          sourceType: 'text',
+          msisdn: normalizeDigits(msisdn),
+          locationText: location,
+          lacCell: stripLeadingZeros(lacCell),
+          cellId: normalizeDigits(cellId),
+          lon: normalizeNumber(lon),
+          lat: normalizeNumber(lat),
+          lastTime,
+          imsi: normalizeDigits(imsi),
+          status: status.trim(),
+          rawText: block,
+        });
+      }
+      return items;
+    }
+
+    function resolveAsiaEntry(entry) {
+      const candidates = [];
+      if (entry.sectorId) {
+        const exact = state.asiaTowers.filter(r => normalizeId(r.cellName) === normalizeId(entry.sectorId));
+        candidates.push(...exact);
+      }
+      if (!candidates.length && entry.siteId) {
+        let matches = state.asiaTowers.filter(r => r.siteId === entry.siteId);
+        if (entry.sectorSuffix) {
+          const exactSuffix = matches.filter(r => new RegExp(`-${entry.sectorSuffix}$`).test(r.cellName));
+          if (exactSuffix.length) matches = exactSuffix;
+        }
+        candidates.push(...matches);
+      }
+      if (!candidates.length && entry.msisdn) {
+        const live = state.asiaLive.find(r => r.msisdn === entry.msisdn);
+        if (live && live.siteName) {
+          const liveMatches = state.asiaTowers.filter(r => normalizeId(r.cellName) === normalizeId(live.siteName) || normalizeId(r.siteName) === normalizeId(live.siteName));
+          candidates.push(...liveMatches);
+        }
+      }
+      if (!candidates.length) return null;
+      const picked = candidates[0];
+      const siblingSectors = state.asiaTowers.filter(r => normalizeId(r.siteName) === normalizeId(picked.siteName));
+      return {
+        provider: 'Asiacell',
+        title: entry.msisdn ? `آسيا - ${entry.msisdn}` : `آسيا - ${picked.siteName}`,
+        msisdn: entry.msisdn,
+        locationText: entry.locationText || picked.siteName,
+        lat: picked.lat,
+        lon: picked.lon,
+        tech: picked.tech,
+        siteId: picked.siteId,
+        siteName: picked.siteName,
+        sectorId: entry.sectorId || picked.cellName,
+        azimuth: picked.azimuth,
+        beamWidth: picked.beamWidth || Number(document.getElementById('beamWidthSelect').value || 65),
+        sectors: siblingSectors,
+        lastTime: entry.lastTime || '',
+        status: entry.status || '',
+        googleMaps: makeGoogleMapsLink(picked.lat, picked.lon),
+      };
+    }
+
+    function resolveZainEntry(entry) {
+      let matches = [];
+      if (entry.lacCell) matches = state.zainTowers.filter(r => r.lacCell === entry.lacCell);
+      if (!matches.length && entry.cellId) matches = state.zainTowers.filter(r => r.cellId === entry.cellId);
+      if (!matches.length && Number.isFinite(entry.lat) && Number.isFinite(entry.lon)) {
+        matches = state.zainTowers.filter(r => Math.abs(r.lat - entry.lat) < 0.0005 && Math.abs(r.lon - entry.lon) < 0.0005);
+      }
+      if (!matches.length && entry.locationText) {
+        const q = entry.locationText.trim();
+        matches = state.zainTowers.filter(r => (r.address && r.address.includes(q)) || (r.siteName && r.siteName.includes(q)));
+      }
+      if (!matches.length && Number.isFinite(entry.lat) && Number.isFinite(entry.lon)) {
+        return {
+          provider: 'Zain',
+          title: entry.msisdn ? `زين - ${entry.msisdn}` : 'زين',
+          msisdn: entry.msisdn,
+          locationText: entry.locationText,
+          lat: entry.lat,
+          lon: entry.lon,
+          tech: '',
+          siteId: '',
+          siteName: entry.locationText || '',
+          sectorId: '',
+          azimuth: null,
+          beamWidth: Number(document.getElementById('beamWidthSelect').value || 65),
+          sectors: [],
+          lastTime: entry.lastTime || '',
+          status: entry.status || '',
+          googleMaps: makeGoogleMapsLink(entry.lat, entry.lon),
+        };
+      }
+      if (!matches.length) return null;
+      const picked = matches[0];
+      const siblingSectors = state.zainTowers.filter(r => normalizeId(r.siteName) === normalizeId(picked.siteName));
+      return {
+        provider: 'Zain',
+        title: entry.msisdn ? `زين - ${entry.msisdn}` : `زين - ${picked.siteName}`,
+        msisdn: entry.msisdn,
+        locationText: entry.locationText || picked.address,
+        lat: picked.lat,
+        lon: picked.lon,
+        tech: picked.tech,
+        siteId: picked.siteId || picked.siteCode,
+        siteName: picked.siteName,
+        sectorId: picked.cellName,
+        azimuth: picked.bore,
+        beamWidth: Number(document.getElementById('beamWidthSelect').value || 65),
+        sectors: siblingSectors,
+        lastTime: entry.lastTime || '',
+        status: entry.status || '',
+        googleMaps: makeGoogleMapsLink(picked.lat, picked.lon),
+      };
+    }
+
+    function resolveAsiaLiveRows() {
+      const out = [];
+      for (const live of state.asiaLive) {
+        let matches = state.asiaTowers.filter(r => normalizeId(r.cellName) === normalizeId(live.siteName));
+        if (!matches.length) matches = state.asiaTowers.filter(r => normalizeId(r.siteName) === normalizeId(live.siteName));
+        if (matches.length) {
+          const picked = matches[0];
+          out.push({
+            provider: 'Asiacell',
+            title: live.msisdn ? `آسيا - ${live.msisdn}` : `آسيا - ${picked.siteName}`,
+            msisdn: live.msisdn,
+            locationText: live.city || picked.siteName,
+            lat: picked.lat,
+            lon: picked.lon,
+            tech: picked.tech,
+            siteId: picked.siteId,
+            siteName: picked.siteName,
+            sectorId: picked.cellName,
+            azimuth: picked.azimuth,
+            beamWidth: picked.beamWidth || 65,
+            sectors: state.asiaTowers.filter(r => normalizeId(r.siteName) === normalizeId(picked.siteName)),
+            lastTime: live.lastTime || '',
+            status: live.status || '',
+            googleMaps: makeGoogleMapsLink(picked.lat, picked.lon),
+          });
+        } else if (Number.isFinite(live.lat) && Number.isFinite(live.lon)) {
+          out.push({
+            provider: 'Asiacell',
+            title: live.msisdn ? `آسيا - ${live.msisdn}` : 'آسيا',
+            msisdn: live.msisdn,
+            locationText: live.city,
+            lat: live.lat,
+            lon: live.lon,
+            tech: '',
+            siteId: '',
+            siteName: live.siteName,
+            sectorId: '',
+            azimuth: null,
+            beamWidth: 65,
+            sectors: [],
+            lastTime: live.lastTime || '',
+            status: live.status || '',
+            googleMaps: makeGoogleMapsLink(live.lat, live.lon),
+          });
+        }
+      }
+      return out;
+    }
+
+    function makeGoogleMapsLink(lat, lon) {
+      return `https://www.google.com/maps?q=${lat},${lon}`;
+    }
+
+    function metersToLat(m) { return m / 111320; }
+    function metersToLon(m, lat) { return m / (111320 * Math.cos(lat * Math.PI / 180)); }
+
+    function buildSectorPolygon(lat, lon, azimuth, beamWidth = 65, radius = 350) {
+      const pts = [[lat, lon]];
+      const start = azimuth - beamWidth / 2;
+      const end = azimuth + beamWidth / 2;
+      const steps = 22;
+      for (let i = 0; i <= steps; i++) {
+        const bearing = (start + (end - start) * (i / steps)) * Math.PI / 180;
+        const dx = radius * Math.sin(bearing);
+        const dy = radius * Math.cos(bearing);
+        pts.push([lat + metersToLat(dy), lon + metersToLon(dx, lat)]);
+      }
+      pts.push([lat, lon]);
+      return pts;
+    }
+
+    function clearMap() {
+      state.graphics.clearLayers();
+      state.markerLayer.clearLayers();
+    }
+
+    function drawResult(result) {
+      clearMap();
+      const baseColor = result.provider === 'Zain' ? '#3b82f6' : '#22c55e';
+      const marker = L.circleMarker([result.lat, result.lon], {
+        radius: 8,
+        color: '#fff',
+        weight: 2,
+        fillColor: baseColor,
+        fillOpacity: 0.95,
+      }).bindPopup(`<strong>${escapeHtml(result.title)}</strong><br>${escapeHtml(result.siteName || result.locationText || '')}`);
+      state.markerLayer.addLayer(marker);
+
+      const sectors = Array.isArray(result.sectors) ? result.sectors : [];
+      if (sectors.length) {
+        for (const s of sectors) {
+          const az = result.provider === 'Zain' ? s.bore : s.azimuth;
+          if (!Number.isFinite(az)) continue;
+          const bw = s.beamWidth || result.beamWidth || 65;
+          const poly = L.polygon(buildSectorPolygon(s.lat, s.lon, az, bw), {
+            color: baseColor,
+            weight: 1.5,
+            fillColor: baseColor,
+            fillOpacity: normalizeId(s.cellName || '') === normalizeId(result.sectorId || '') ? 0.42 : 0.15,
+          }).bindPopup(`
+            <strong>${escapeHtml(s.cellName || s.siteName || '')}</strong><br>
+            التقنية: ${escapeHtml(s.tech || '')}<br>
+            الاتجاه: ${escapeHtml(az)}°
+          `);
+          state.graphics.addLayer(poly);
+        }
+      } else if (Number.isFinite(result.azimuth)) {
+        const poly = L.polygon(buildSectorPolygon(result.lat, result.lon, result.azimuth, result.beamWidth || 65), {
+          color: baseColor,
+          weight: 1.5,
+          fillColor: baseColor,
+          fillOpacity: 0.35,
+        });
+        state.graphics.addLayer(poly);
+      }
+
+      state.map.setView([result.lat, result.lon], 17);
+      marker.openPopup();
+      renderLinkBox(result);
+      updateHash(result);
+    }
+
+    function renderLinkBox(result) {
+      const el = document.getElementById('siteLinkBox');
+      const gm = result.googleMaps;
+      const shareLink = `${location.origin}${location.pathname}#lat=${encodeURIComponent(result.lat)}&lon=${encodeURIComponent(result.lon)}&title=${encodeURIComponent(result.title || '')}`;
+      el.innerHTML = `
+        <div class="kv">
+          <div>الإحداثيات</div><div class="mono">${result.lat}, ${result.lon}</div>
+          <div>Google Maps</div><div><a class="linkbtn secondary" href="${gm}" target="_blank" rel="noopener">فتح في Google Maps</a></div>
+          <div>رابط داخلي</div><div class="mono">${escapeHtml(shareLink)}</div>
+        </div>
+        <div class="btns" style="margin-top:10px;">
+          <button class="secondary" onclick="copyText('${gm}')">نسخ رابط Google</button>
+          <button class="secondary" onclick="copyText('${shareLink.replace(/'/g, "&#39;")}')">نسخ الرابط الداخلي</button>
+        </div>
+      `;
+    }
+
+    function copyText(t) {
+      navigator.clipboard.writeText(t).then(() => setStatus('تم النسخ')); 
+    }
+    window.copyText = copyText;
+
+    function renderResults() {
+      const box = document.getElementById('results');
+      if (!state.results.length) {
+        box.innerHTML = '<div class="muted">لا توجد نتائج مطابقة.</div>';
+        return;
+      }
+      box.innerHTML = state.results.map((r, i) => `
+        <div class="result-item ${i === state.selectedResultIndex ? 'active' : ''}" onclick="selectResult(${i})">
+          <div>
+            <span class="badge ${r.provider === 'Zain' ? 'zain' : 'asiacell'}">${r.provider === 'Zain' ? 'زين' : 'آسيا'}</span>
+            ${r.tech ? `<span class="badge tech">${escapeHtml(r.tech)}</span>` : ''}
+          </div>
+          <div style="margin-top:6px;"><strong>${escapeHtml(r.title)}</strong></div>
+          <div class="small muted" style="margin-top:4px;">${escapeHtml(r.siteName || r.locationText || '')}</div>
+          <div class="kv">
+            <div>الموقع</div><div class="mono">${r.lat}, ${r.lon}</div>
+            <div>السكتر</div><div>${escapeHtml(r.sectorId || '-')}</div>
+            <div>آخر وقت</div><div>${escapeHtml(r.lastTime || '-')}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function selectResult(i) {
+      state.selectedResultIndex = i;
+      renderResults();
+      drawResult(state.results[i]);
+    }
+    window.selectResult = selectResult;
+
+    function updateHash(result) {
+      const params = new URLSearchParams();
+      params.set('lat', result.lat);
+      params.set('lon', result.lon);
+      if (result.title) params.set('title', result.title);
+      location.hash = params.toString();
+    }
+
+    function restoreFromHash() {
+      const hash = location.hash.replace(/^#/, '');
+      if (!hash) return;
+      const params = new URLSearchParams(hash);
+      const lat = Number(params.get('lat'));
+      const lon = Number(params.get('lon'));
+      const title = params.get('title') || 'الموقع';
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        clearMap();
+        const marker = L.marker([lat, lon]).bindPopup(title).addTo(state.markerLayer);
+        state.map.setView([lat, lon], 17);
+        marker.openPopup();
+        renderLinkBox({ lat, lon, title, googleMaps: makeGoogleMapsLink(lat, lon) });
+      }
+    }
+
+    async function analyze() {
+      try {
+        setStatus('جاري قراءة الملفات وتحليلها...');
+        await loadTowerFiles();
+        const asiaTextResults = parseAsiaText(document.getElementById('asiaText').value).map(resolveAsiaEntry).filter(Boolean);
+        const zainTextResults = parseZainText(document.getElementById('zainText').value).map(resolveZainEntry).filter(Boolean);
+        const asiaLiveResults = resolveAsiaLiveRows();
+
+        const all = [...asiaTextResults, ...zainTextResults, ...asiaLiveResults];
+        const seen = new Set();
+        state.results = all.filter(r => {
+          const key = `${r.provider}|${r.msisdn}|${r.siteName}|${r.sectorId}|${r.lat}|${r.lon}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+
+        renderResults();
+        if (state.results.length) {
+          selectResult(0);
+          setStatus(`تم العثور على ${state.results.length} نتيجة`);
+        } else {
+          clearMap();
+          document.getElementById('siteLinkBox').innerHTML = '<span class="muted">لا يوجد رابط لأن التحليل لم ينتج مواقع.</span>';
+          setStatus('لم يتم العثور على نتائج مطابقة', false);
+        }
+      } catch (err) {
+        console.error(err);
+        setStatus(err.message || 'حدث خطأ أثناء التحليل', false);
+      }
+    }
+
+    function clearAll() {
+      state.results = [];
+      state.selectedResultIndex = -1;
+      renderResults();
+      clearMap();
+      document.getElementById('siteLinkBox').innerHTML = 'اختر نتيجة أولًا لعرض الرابط.';
+      setStatus('تم مسح النتائج');
+    }
+
+    document.getElementById('analyzeBtn').addEventListener('click', analyze);
+    document.getElementById('clearBtn').addEventListener('click', clearAll);
+    document.getElementById('loadDemoBtn').addEventListener('click', async () => {
+      try {
+        setStatus('اختر الملفات المرفقة نفسها من جهازك: 2G آسيا، 3G آسيا، 4G آسيا، أبراج زين، وتحديث آسيا إذا رغبت.');
+      } catch (e) {
+        setStatus('تعذر تحميل العرض التجريبي', false);
+      }
+    });
+
+    initMap();
+    renderResults();
+    restoreFromHash();
+  </script>
+</body>
+</html>
